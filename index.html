@@ -200,11 +200,6 @@ document.addEventListener('keydown', function(e) {
                 <div class="category-count">2</div>
             </a>
         
-            <a class="category-link" href="/categories/%E4%BA%91%E5%AE%89%E5%85%A8/">
-                 云安全
-                <div class="category-count">2</div>
-            </a>
-        
             <a class="category-link" href="/categories/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/">
                  代码审计
                 <div class="category-count">2</div>
@@ -212,6 +207,16 @@ document.addEventListener('keydown', function(e) {
         
             <a class="category-link" href="/categories/LLM%E5%AE%89%E5%85%A8/">
                 LLM安全
+                <div class="category-count">1</div>
+            </a>
+        
+            <a class="category-link" href="/categories/%E4%BA%91%E5%AE%89%E5%85%A8/">
+                 云安全
+                <div class="category-count">2</div>
+            </a>
+        
+            <a class="category-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">
+                Linux 进程伪装
                 <div class="category-count">1</div>
             </a>
         </div>
@@ -228,6 +233,83 @@ document.addEventListener('keydown', function(e) {
     </div>
     <div id="content-body">
       
+   
+
+
+<article id="post-伪装内核线程" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+   
+  <div class="article-inner">
+    <div class="article-main">
+      <header class="article-header">
+        
+<div class="main-title-bar">
+  <div class="main-title-dot"></div>
+  
+    
+      <h1 itemprop="name">
+        <a class="p-name article-title" href="/2026/06/16/%E4%BC%AA%E8%A3%85%E5%86%85%E6%A0%B8%E7%BA%BF%E7%A8%8B/">Linux 进程伪装一：伪装内核线程</a>
+      </h1>
+    
+  
+</div>
+
+        <div class='meta-info-bar'>
+          <div class="meta-info">
+  <time class="dt-published" datetime="2026-06-16T06:33:31.423Z" itemprop="datePublished">2026-06-16</time>
+</div>
+          <div class="need-seperator meta-info">
+            <div class="meta-cate-flex">
+  
+  <a class="meta-cate-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">Linux 进程伪装</a>
+   
+</div>
+  
+          </div>
+          <div class="wordcount need-seperator meta-info">
+            1.4k 词 
+          </div>
+
+          
+        </div>
+        
+      </header>
+
+      <div class="e-content article-entry" itemprop="articleBody">
+        
+          <div class="truncate-text">
+            
+              在进程伪装的相关手段中，进程名是出现频率最高的目标。而挑选强迷惑性的进程名，是成功的基石。本文笔者和各位讨论一种伪装为内核线程的场景，希望对于各位有所帮助！
+0x01 举个例子应急响应过程中需要查看进程列表的时候，最常用的命令应该是ps命令。当使用ps命令查看进程列表的时候，通常最上方会出现一批以中括号包含的进程名（如下图红框所示），这些基本上是内核线程，由内核创建，执行系统任务，例如内存管理、I&#x2F;O处理等等。在应急响应场景之下，部分应急处置人员在看到此种进程，会下意识地认为这是系统进程，出问题的概率不大，进而将其排查的优先级放置最低。部分攻击者利用此种心理习惯，将恶意进程名伪装为内核线程，达到进程伪装的目的。
+举个例子，编译如下代码，并将编译文件命名为[licivo]，并将路径添加至环境变量（否则运行该文件必须要加路径，效果大打折扣），然后运行。
+12#include &lt;unistd.h&gt;int main() &#123; pause();nreturn 0; &#125;
+
+0x02 一个取巧的检测方式通过上述方式伪造了一个名为[licivo]的内核线程...
+            
+          </div>
+        
+      </div>
+
+          
+    </div>
+    
+     
+    <a class="right-panel  non-pic  "
+      
+      href="/2026/06/16/%E4%BC%AA%E8%A3%85%E5%86%85%E6%A0%B8%E7%BA%BF%E7%A8%8B/" 
+    >
+       
+      <i class="fa-solid fa-angle-right non-pic"></i>
+       
+    </a>
+     
+  </div>
+  
+</article>
+
+
+
+
+
    
 
 
@@ -992,78 +1074,6 @@ kube-controller-manager
 
 
 
-   
-
-
-<article id="post-ThinkPHP_5.0.23" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
-   
-  <div class="article-inner">
-    <div class="article-main">
-      <header class="article-header">
-        
-<div class="main-title-bar">
-  <div class="main-title-dot"></div>
-  
-    
-      <h1 itemprop="name">
-        <a class="p-name article-title" href="/2026/01/21/ThinkPHP_5.0.23/">ThinkPHP_5.0.23</a>
-      </h1>
-    
-  
-</div>
-
-        <div class='meta-info-bar'>
-          <div class="meta-info">
-  <time class="dt-published" datetime="2026-01-21T08:48:17.697Z" itemprop="datePublished">2026-01-21</time>
-</div>
-          <div class="need-seperator meta-info">
-            <div class="meta-cate-flex">
-  
-  <a class="meta-cate-link" href="/categories/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/"> 代码审计</a>
-   
-</div>
-  
-          </div>
-          <div class="wordcount need-seperator meta-info">
-            23k 词 
-          </div>
-
-          
-        </div>
-        
-      </header>
-
-      <div class="e-content article-entry" itemprop="articleBody">
-        
-          <div class="truncate-text">
-            
-              目录结构123456789101112131415161718192021222324252627282930313233343536373839404142434445www  WEB部署目录（或者子目录）├─application           应用目录│  ├─common             公共模块目录（可以更改）│  ├─module_name        模块目录│  │  ├─config.php      模块配置文件│  │  ├─common.php      模块函数文件│  │  ├─controller      控制器目录│  │  ├─model           模型目录│  │  ├─view            视图目录│  │  └─ ...            更多类库目录│  ││  ├─command.php        命令行工具配置文件│  ├─common.php         公共函数文件│  ├─config.php         公共配置文件│  ├─route.php          路由配置文...
-            
-          </div>
-        
-      </div>
-
-          
-    </div>
-    
-     
-    <a class="right-panel  non-pic  "
-      
-      href="/2026/01/21/ThinkPHP_5.0.23/" 
-    >
-       
-      <i class="fa-solid fa-angle-right non-pic"></i>
-       
-    </a>
-     
-  </div>
-  
-</article>
-
-
-
-
-
 
   <nav id="page-nav">
     <!-- 在第二页时 page.prev_link 不知为何无法返回正确的链接 -->
@@ -1071,7 +1081,7 @@ kube-controller-manager
       <i class="fa-solid fa-angle-left"></i>
     </a>
     <div id="num-bar">
-      <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a>  
+      <span class="page-number current">1</span><a class="page-number" href="/page/2/">2</a><a class="page-number" href="/page/3/">3</a>  
     </div>
     <a id="next-btn" class="page-nav-btn " href="/page/2/">
       <i class="fa-solid fa-angle-right"></i>
