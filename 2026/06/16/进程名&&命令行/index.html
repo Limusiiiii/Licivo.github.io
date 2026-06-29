@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+
+<html theme="dark" showBanner="true" hasBanner="true" > 
+<head>
+  <link href="https://cdn.staticfile.org/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet">
+  <link href="https://cdn.staticfile.org/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet">
+  <link href="https://cdn.staticfile.org/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet">
+  <script src="/js/color.global.min.js" ></script>
+  <script src="/js/load-settings.js" ></script>
+  <head>
+  <meta charset="utf-8">
+  
+  
+  
+
+  
+  <title>Linux 进程伪装二：进程名&amp;&amp;命令行 | Licivo&#39;s Blog</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+  <link rel="preload" href="/css/fonts/Roboto-Regular.ttf" as="font" type="font/ttf" crossorigin="anonymous">
+  <link rel="preload" href="/css/fonts/Roboto-Bold.ttf" as="font" type="font/ttf" crossorigin="anonymous">
+
+  <meta name="description" content="前言伪装进程的本质是让用户态无法获取真实的进程信息。通常情况下，从用户态获取进程相关信息的本质都是读取&#x2F;proc&#x2F;pid目录下的内容，进程名和命令行也不例外，包括这也是为什么mount -o bind &#x2F;proc&#x2F;pid这种方式能够实现进程隐藏。那么进程名&amp;&amp;命令行可以从&#x2F;proc&#x2F;pid的哪些文件字段中获取呢？ 0x01">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Linux 进程伪装二：进程名&amp;&amp;命令行">
+<meta property="og:url" content="http://example.com/2026/06/16/%E8%BF%9B%E7%A8%8B%E5%90%8D&&%E5%91%BD%E4%BB%A4%E8%A1%8C/index.html">
+<meta property="og:site_name" content="Licivo&#39;s Blog">
+<meta property="og:description" content="前言伪装进程的本质是让用户态无法获取真实的进程信息。通常情况下，从用户态获取进程相关信息的本质都是读取&#x2F;proc&#x2F;pid目录下的内容，进程名和命令行也不例外，包括这也是为什么mount -o bind &#x2F;proc&#x2F;pid这种方式能够实现进程隐藏。那么进程名&amp;&amp;命令行可以从&#x2F;proc&#x2F;pid的哪些文件字段中获取呢？ 0x01">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260616161250.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260616162247.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260616170105.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260616171317.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260617171951.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260617100903.png">
+<meta property="og:image" content="http://example.com/images/Pasted%20image%2020260617102010.png">
+<meta property="article:published_time" content="2026-06-16T07:16:01.496Z">
+<meta property="article:modified_time" content="2026-06-29T02:26:46.825Z">
+<meta property="article:author" content="Licivo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="http://example.com/images/Pasted%20image%2020260616161250.png">
+  
+    <link rel="alternate" href="/atom.xml" title="Licivo's Blog" type="application/atom+xml">
+  
+  
+    <link rel="shortcut icon" href="/images/avatar.png">
+  
+  
+<link rel="stylesheet" href="/css/style.css">
+
+<meta name="generator" content="Hexo 8.1.1"></head>
+
+</head>
+<body>
+  
+  
+    
+<div id="banner" class="">
+  <img src="/images/banner1.png" itemprop="image">
+  <div id="banner-dim"></div>
+</div>
+ 
+   
+  
+  <div id="main-grid" class="">
+    <div id="nav" class="">
+      <navbar id="navbar">
+  <nav id="title-nav">
+    <a href="/" style="display: flex; align-items: center; height: 100%; padding-left: 15px;">
+      <img src="/images/avatar.png" 
+           style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 2px solid var(--color-primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin-right: 10px;">
+      <span style="font-weight: bold; font-size: 1.15rem; letter-spacing: 0.5px;">
+        Licivo's Blog
+      </span>
+    </a>
+  </nav>
+  
+  <nav id="main-nav">
+    
+      <a class="main-nav-link" href="/">Home</a>
+    
+      <a class="main-nav-link" href="/archives">Archives</a>
+    
+      <a class="main-nav-link" href="/about">About</a>
+    
+  </nav>
+
+  <nav id="sub-nav">
+    <a id="theme-btn" class="nav-icon">
+      <span class="light-mode-icon"><svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20"><path d="M438.5-829.913v-48q0-17.452 11.963-29.476 11.964-12.024 29.326-12.024 17.363 0 29.537 12.024t12.174 29.476v48q0 17.452-11.963 29.476-11.964 12.024-29.326 12.024-17.363 0-29.537-12.024T438.5-829.913Zm0 747.826v-48q0-17.452 11.963-29.476 11.964-12.024 29.326-12.024 17.363 0 29.537 12.024t12.174 29.476v48q0 17.452-11.963 29.476-11.964 12.024-29.326 12.024-17.363 0-29.537-12.024T438.5-82.087ZM877.913-438.5h-48q-17.452 0-29.476-11.963-12.024-11.964-12.024-29.326 0-17.363 12.024-29.537t29.476-12.174h48q17.452 0 29.476 11.963 12.024 11.964 12.024 29.326 0 17.363-12.024 29.537T877.913-438.5Zm-747.826 0h-48q-17.452 0-29.476-11.963-12.024-11.964-12.024-29.326 0-17.363 12.024-29.537T82.087-521.5h48q17.452 0 29.476 11.963 12.024 11.964 12.024 29.326 0 17.363-12.024 29.537T130.087-438.5Zm660.174-290.87-34.239 32q-12.913 12.674-29.565 12.174-16.653-.5-29.327-13.174-12.674-12.673-12.554-28.826.12-16.152 12.794-28.826l33-35q12.913-12.674 30.454-12.674t30.163 12.847q12.709 12.846 12.328 30.826-.38 17.98-13.054 30.653ZM262.63-203.978l-32 34q-12.913 12.674-30.454 12.674t-30.163-12.847q-12.709-12.846-12.328-30.826.38-17.98 13.054-30.653l33.239-31q12.913-12.674 29.565-12.174 16.653.5 29.327 13.174 12.674 12.673 12.554 28.826-.12 16.152-12.794 28.826Zm466.74 33.239-32-33.239q-12.674-12.913-12.174-29.565.5-16.653 13.174-29.327 12.673-12.674 28.826-13.054 16.152-.38 28.826 12.294l35 33q12.674 12.913 12.674 30.454t-12.847 30.163q-12.846 12.709-30.826 12.328-17.98-.38-30.653-13.054ZM203.978-697.37l-34-33q-12.674-12.913-13.174-29.945-.5-17.033 12.174-29.707t31.326-13.293q18.653-.62 31.326 13.054l32 34.239q11.674 12.913 11.174 29.565-.5 16.653-13.174 29.327-12.673 12.674-28.826 12.554-16.152-.12-28.826-12.794ZM480-240q-100 0-170-70t-70-170q0-100 70-170t170-70q100 0 170 70t70 170q0 100-70 170t-170 70Zm-.247-82q65.703 0 111.475-46.272Q637-414.544 637-480.247t-45.525-111.228Q545.95-637 480.247-637t-111.475 45.525Q323-545.95 323-480.247t45.525 111.975Q414.05-322 479.753-322ZM481-481Z"/></svg></span>
+      <span class="dark-mode-icon"><svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20"><path d="M480.239-116.413q-152.63 0-258.228-105.478Q116.413-327.37 116.413-480q0-130.935 77.739-227.435t206.304-125.043q43.022-9.631 63.87 10.869t3.478 62.805q-8.891 22.043-14.315 44.463-5.424 22.42-5.424 46.689 0 91.694 64.326 155.879 64.325 64.186 156.218 64.186 24.369 0 46.978-4.946 22.609-4.945 44.413-14.076 42.826-17.369 62.967 1.142 20.142 18.511 10.511 61.054Q807.174-280 712.63-198.206q-94.543 81.793-232.391 81.793Zm0-95q79.783 0 143.337-40.217 63.554-40.218 95.793-108.283-15.608 4.044-31.097 5.326-15.49 1.283-31.859.805-123.706-4.066-210.777-90.539-87.071-86.473-91.614-212.092-.24-16.369.923-31.978 1.164-15.609 5.446-30.978-67.826 32.478-108.282 96.152Q211.652-559.543 211.652-480q0 111.929 78.329 190.258 78.329 78.329 190.258 78.329ZM466.13-465.891Z"/></svg></span>
+    </a>
+
+    
+      <a id="nav-search-btn" class="nav-icon" title="Search" style="cursor: pointer;">
+        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 0 24 24" width="24px" fill="currentColor">
+    <path d="M0 0h24v24H0V0z" fill="none"/>
+    <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+</svg>
+
+      </a>
+    
+
+    
+      <a id="nav-rss-link" class="nav-icon mobile-hide" href="/atom.xml" title="RSS 订阅">
+        <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20"><path d="M198-120q-25.846 0-44.23-18.384-18.384-18.385-18.384-44.23 0-25.846 18.384-44.23 18.384-18.385 44.23-18.385 25.846 0 44.23 18.385 18.384 18.384 18.384 44.23 0 25.845-18.384 44.23Q223.846-120 198-120Zm538.385 0q-18.846 0-32.923-13.769-14.076-13.769-15.922-33.23-8.692-100.616-51.077-188.654-42.385-88.039-109.885-155.539-67.5-67.501-155.539-109.885Q283-663.462 182.385-672.154q-19.461-1.846-33.23-16.23-13.769-14.385-13.769-33.846t14.076-32.922q14.077-13.461 32.923-12.23 120.076 8.692 226.038 58.768 105.961 50.077 185.73 129.846 79.769 79.769 129.846 185.731 50.077 105.961 58.769 226.038 1.231 18.846-12.538 32.922Q756.461-120 736.385-120Zm-252 0q-18.231 0-32.423-13.461t-18.653-33.538Q418.155-264.23 348.886-333.5q-69.27-69.27-166.501-84.423-20.077-4.462-33.538-18.961-13.461-14.5-13.461-33.346 0-19.076 13.884-33.23 13.884-14.153 33.115-10.922 136.769 15.384 234.384 112.999 97.615 97.615 112.999 234.384 3.231 19.23-10.538 33.115Q505.461-120 484.385-120Z"/></svg>
+      </a>
+    
+
+    <div id="nav-menu-btn" class="nav-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 -960 960 960" width="20"><path d="M177.37-252.282q-17.453 0-29.477-11.964-12.024-11.963-12.024-29.326t12.024-29.537q12.024-12.174 29.477-12.174h605.26q17.453 0 29.477 11.964 12.024 11.963 12.024 29.326t-12.024 29.537q-12.024 12.174-29.477 12.174H177.37Zm0-186.218q-17.453 0-29.477-11.963-12.024-11.964-12.024-29.326 0-17.363 12.024-29.537T177.37-521.5h605.26q17.453 0 29.477 11.963 12.024 11.964 12.024 29.326 0 17.363-12.024 29.537T782.63-438.5H177.37Zm0-186.217q-17.453 0-29.477-11.964-12.024-11.963-12.024-29.326t12.024-29.537q12.024-12.174 29.477-12.174h605.26q17.453 0 29.477 11.964 12.024 11.963 12.024 29.326t-12.024 29.537q-12.024 12.174-29.477 12.174H177.37Z"/></svg>
+    </div>
+  </nav>
+</navbar>
+
+<div id="nav-dropdown" class="hidden">
+  <div id="dropdown-link-list">
+    
+      <a class="nav-dropdown-link" href="/">Home</a>
+    
+      <a class="nav-dropdown-link" href="/archives">Archives</a>
+    
+      <a class="nav-dropdown-link" href="/about">About</a>
+    
+    
+    
+      <a class="nav-dropdown-link" id="nav-mobile-search">Search</a>
+    
+
+    
+      <a class="nav-dropdown-link" href="/atom.xml" title="RSS 订阅">RSS</a>
+     
+    </div>
+</div>
+
+<script>
+  let dropdownBtn = document.getElementById("nav-menu-btn");
+  let dropdownEle = document.getElementById("nav-dropdown");
+  dropdownBtn.onclick = function() {
+    dropdownEle.classList.toggle("hidden");
+  }
+  // 在原有的 dropdownBtn 逻辑下方添加
+let searchBtn = document.getElementById("nav-search-btn");
+let searchForm = document.getElementById("search-form-wrap");
+let searchClose = document.getElementById("search-close-btn");
+
+if (searchBtn) {
+  searchBtn.onclick = function() {
+    searchForm.classList.remove("hidden");
+    document.getElementById("search-input").focus(); // 自动聚焦输入框
+  }
+}
+
+if (searchClose) {
+  searchClose.onclick = function() {
+    searchForm.classList.add("hidden");
+  }
+}
+
+// 按下 ESC 键关闭搜索
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') searchForm.classList.add("hidden");
+});
+</script>
+    </div>
+    <div id="sidebar-wrapper">
+      <sidebar id="sidebar">
+  
+    <div class="widget-wrap">
+  <div class="info-card">
+    <div class="avatar">
+      
+        <image src=/images/avatar.png></image>
+      
+      <div class="img-dim"></div>
+    </div>
+    <div class="info">
+      <div class="username">Licivo </div>
+      <div class="dot"></div>
+      <div class="subtitle">8bysnm@gmail.com </div>
+      <div class="link-list">
+        
+          <a class="link-btn" target="_blank" rel="noopener" href="https://github.com/Licivo" title="GitHub"><i class="fa-brands fa-github"></i></a>
+         
+      </div>  
+    </div>
+  </div>
+</div>
+
+  
+  <div class="sticky">
+    
+      
+
+
+  <div class="widget-wrap">
+    <div class="widget">
+      <h3 class="widget-title">分类</h3>
+      <div class="category-box">
+            <a class="category-link" href="/categories/Java-%E5%86%85%E5%AD%98%E9%A9%AC/">
+                Java 内存马
+                <div class="category-count">4</div>
+            </a>
+        
+            <a class="category-link" href="/categories/Java-%E5%8F%8D%E5%BA%8F%E5%88%97%E5%8C%96/">
+                Java 反序列化
+                <div class="category-count">9</div>
+            </a>
+        
+            <a class="category-link" href="/categories/WEB%E5%AE%89%E5%85%A8/">
+                WEB安全
+                <div class="category-count">2</div>
+            </a>
+        
+            <a class="category-link" href="/categories/%E4%BB%A3%E7%A0%81%E5%AE%A1%E8%AE%A1/">
+                 代码审计
+                <div class="category-count">2</div>
+            </a>
+        
+            <a class="category-link" href="/categories/%E4%BA%91%E5%AE%89%E5%85%A8/">
+                 云安全
+                <div class="category-count">2</div>
+            </a>
+        
+            <a class="category-link" href="/categories/LLM%E5%AE%89%E5%85%A8/">
+                LLM安全
+                <div class="category-count">1</div>
+            </a>
+        
+            <a class="category-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">
+                Linux 进程伪装
+                <div class="category-count">2</div>
+            </a>
+        </div>
+    </div>
+  </div>
+
+
+    
+      
+
+    
+  </div>
+</sidebar>
+    </div>
+    <div id="content-body">
+       
+
+
+<article id="post-进程名&amp;&amp;命令行" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+  
+    
+   
+  <div class="article-inner">
+    <div class="article-main">
+      <header class="article-header">
+        
+<div class="main-title-bar">
+  <div class="main-title-dot"></div>
+  
+    
+      <h1 class="p-name article-title" itemprop="headline name">
+        Linux 进程伪装二：进程名&amp;&amp;命令行
+      </h1>
+    
+  
+</div>
+
+        <div class='meta-info-bar'>
+          <div class="meta-info">
+  <time class="dt-published" datetime="2026-06-16T07:16:01.496Z" itemprop="datePublished">2026-06-16</time>
+</div>
+          <div class="need-seperator meta-info">
+            <div class="meta-cate-flex">
+  
+  <a class="meta-cate-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">Linux 进程伪装</a>
+   
+</div>
+  
+          </div>
+          <div class="wordcount need-seperator meta-info">
+            4.5k 词 
+          </div>
+
+          
+          <div class="need-seperator meta-info">
+            <i class="fa-solid fa-fire-flame-curved" style="color: #ff5722; margin-right: 8px;"></i>
+            <span id="busuanzi_container_page_pv" style="display: none;">
+              <span id="busuanzi_value_page_pv"></span>
+            </span>
+          </div>
+          
+        </div>
+        
+      </header>
+
+      <div class="e-content article-entry" itemprop="articleBody">
+        
+          <h2 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h2><p>伪装进程的本质是让用户态无法获取真实的进程信息。通常情况下，从用户态获取进程相关信息的本质都是读取&#x2F;proc&#x2F;pid目录下的内容，进程名和命令行也不例外，包括这也是为什么<strong>mount -o bind &#x2F;proc&#x2F;pid</strong>这种方式能够实现进程隐藏。那么进程名&amp;&amp;命令行可以从&#x2F;proc&#x2F;pid的哪些文件字段中获取呢？</p>
+<h2 id="0x01-用户态获取进程名-命令行"><a href="#0x01-用户态获取进程名-命令行" class="headerlink" title="0x01 用户态获取进程名&amp;&amp;命令行"></a>0x01 用户态获取进程名&amp;&amp;命令行</h2><p>涉及到进程名的文件有三个：<strong>stat、status、comm</strong></p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /proc/[pid]/comm</span><br><span class="line"></span><br><span class="line">awk <span class="string">&#x27;/^Name:/ &#123;print $2&#125;&#x27;</span> /proc/[pid]/status</span><br><span class="line"></span><br><span class="line">awk <span class="string">&#x27;&#123;print $2&#125;&#x27;</span> /proc/[pid]/stat</span><br></pre></td></tr></table></figure>
+
+<p>涉及到命令行的文件有一个：<strong>cmdline</strong></p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cat</span> /proc/[pid]/cmdline | <span class="built_in">tr</span> <span class="string">&#x27;\0&#x27;</span> <span class="string">&#x27; &#x27;</span></span><br></pre></td></tr></table></figure>
+
+<h2 id="0x02-内核相关的数据结构"><a href="#0x02-内核相关的数据结构" class="headerlink" title="0x02 内核相关的数据结构"></a>0x02 内核相关的数据结构</h2><p>&#x2F;proc是个伪文件系统，向用户态提供查看内核部分数据结构的接口，大部分文件是只读的。虽然root用户对comm文件有write权限，但是也无法修改这个文件，而且ps命令等并没有读取这个文件，所以单独修改这个文件的意义不大，还是需要去修改内核数据结构中进程名和命令行对应的变量。<br><img src="/images/Pasted%20image%2020260616161250.png"><br>task_struct是 Linux内核中用于管理进程的主要数据结构，其包含了进程的各种信息，也包括了进程名和命令行信息。进程名对应的是task_struct中的<strong>comm [TASK_COMM_LEN]变量。从源码来看，进程名是长度为16的不包含路径的可执行文件名，且最后一个字符为空字符，也就是说进程名的有效长度为15。当可执行文件名长度超过15后，进程名会进行截断处理。</strong><br><img src="/images/Pasted%20image%2020260616162247.png"><br><img src="/images/Pasted%20image%2020260616170105.png"><br>这里就发生了截断<br>另外如果通过默认程序来运行脚本或其他，那么进程名会是脚本名，命令行中会包含默认执行程序，如下所示：<br><img src="/images/Pasted%20image%2020260616171317.png"><br>同时通过查阅资料得知，comm、stat以及status中存储的进程名皆对应**comm[TASK_COMM_LEN]变量：</p>
+<p><code>/proc/[pid]/comm</code> 的底层实现</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 文件：fs/proc/base.c</span></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">comm_show</span><span class="params">(<span class="keyword">struct</span> seq_file *m, <span class="type">void</span> *v)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">inode</span> *<span class="title">inode</span> =</span> m-&gt;private;</span><br><span class="line">    <span class="class"><span class="keyword">struct</span> <span class="title">task_struct</span> *<span class="title">p</span>;</span> <span class="comment">// 拿到进程的 task_struct</span></span><br><span class="line"></span><br><span class="line">    p = get_proc_task(inode);</span><br><span class="line">    <span class="keyword">if</span> (!p)</span><br><span class="line">        <span class="keyword">return</span> -ESRCH;</span><br><span class="line"></span><br><span class="line">    task_lock(p);</span><br><span class="line">	<span class="comment">//直接打印 p-&gt;comm，加一个换行符</span></span><br><span class="line">    seq_printf(m, <span class="string">&quot;%s\n&quot;</span>, p-&gt;comm); </span><br><span class="line">    task_unlock(p);</span><br><span class="line"></span><br><span class="line">    put_task_struct(p);</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>/proc/[pid]/status</code> 的底层实现</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 文件：fs/proc/array.c</span></span><br><span class="line"><span class="type">void</span> <span class="title function_">task_name</span><span class="params">(<span class="keyword">struct</span> seq_file *m, <span class="keyword">struct</span> task_struct *p)</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="comment">// 定义一个缓冲区，大小正是 task_struct 中 comm 的大小</span></span><br><span class="line">    <span class="type">char</span> tcomm[<span class="keyword">sizeof</span>(p-&gt;comm)];</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 调用内核宏函数，把 p-&gt;comm 的值复制到 tcomm 缓冲区中</span></span><br><span class="line">    get_task_comm(tcomm, p);</span><br><span class="line"></span><br><span class="line">    seq_puts(m, <span class="string">&quot;Name:\t&quot;</span>);</span><br><span class="line">    <span class="comment">// 打印刚才拿到的名字</span></span><br><span class="line">    seq_escape_str(m, tcomm, ESCAPE_SPACE | ESCAPE_SPECIAL, <span class="string">&quot;\n\\&quot;</span>);</span><br><span class="line">    seq_putc(m, <span class="string">&#x27;\n&#x27;</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>/proc/[pid]/stat</code> 的底层实现</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment">// 文件：fs/proc/array.c</span></span><br><span class="line"><span class="type">static</span> <span class="type">int</span> <span class="title function_">do_task_stat</span><span class="params">(<span class="keyword">struct</span> seq_file *m, <span class="keyword">struct</span> pid_namespace *ns,</span></span><br><span class="line"><span class="params">                        <span class="keyword">struct</span> pid *pid, <span class="keyword">struct</span> task_struct *task, <span class="type">int</span> whole)</span></span><br><span class="line">&#123;</span><br><span class="line">    ...</span><br><span class="line">    <span class="comment">// 同样定义一个缓冲区</span></span><br><span class="line">    <span class="type">char</span> tcomm[<span class="keyword">sizeof</span>(task-&gt;comm)];</span><br><span class="line">    </span><br><span class="line">    <span class="comment">// 再次调用同一个函数，从 task-&gt;comm 获取名字</span></span><br><span class="line">    get_task_comm(tcomm, task);</span><br><span class="line">    ...</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 打印第一个字段：PID</span></span><br><span class="line">    seq_put_decimal_ull(m, <span class="string">&quot;&quot;</span>, pid_nr_ns(pid, ns)); </span><br><span class="line">    </span><br><span class="line">    <span class="comment">// 打印左括号</span></span><br><span class="line">    seq_puts(m, <span class="string">&quot; (&quot;</span>);</span><br><span class="line">    </span><br><span class="line">    <span class="comment">// 打印拿到名字 (带有特殊字符转义处理)</span></span><br><span class="line">    seq_escape_str(m, tcomm, ESCAPE_SPACE | ESCAPE_SPECIAL, <span class="string">&quot;()&quot;</span>);</span><br><span class="line">    </span><br><span class="line">    <span class="comment">// 打印右括号和空格，进入状态字段打印</span></span><br><span class="line">    seq_puts(m, <span class="string">&quot;) &quot;</span>); </span><br><span class="line">    ...</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>命令行cmdline则对应着<strong>task_struct-&gt;mm_struct</strong>中的arg_start和arg_end，前者表示命令行参数的开始地址，后者表示结束地址，各参数之间以空字符分割，结尾也为空字符。</p>
+<h2 id="0x03-修改进程名"><a href="#0x03-修改进程名" class="headerlink" title="0x03 修改进程名"></a>0x03 修改进程名</h2><p>对于进程名的修改比较简单，Linux内核提供prctl系统调用<strong>PR_SET_NAME</strong>选项，可以用来设置进程的名称。例如如下代码：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdio.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;sys/prctl.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;unistd.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="type">int</span> <span class="title function_">main</span><span class="params">()</span> &#123;</span><br><span class="line">    <span class="keyword">if</span> (prctl(PR_SET_NAME, <span class="string">&quot;shorter&quot;</span>) != <span class="number">0</span>) &#123;</span><br><span class="line">        perror(<span class="string">&quot;prctl(PR_SET_NAME)&quot;</span>);</span><br><span class="line">        <span class="keyword">return</span> <span class="number">1</span>;</span><br><span class="line">    &#125;</span><br><span class="line">    sleep(<span class="number">120</span>);</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+<p>编译运行后，可以看到此时进程名已经被修改为目标值shorter，cmdline值仍为原始值。<br><img src="/images/Pasted%20image%2020260617171951.png"></p>
+<h2 id="修改命令行"><a href="#修改命令行" class="headerlink" title="修改命令行"></a>修改命令行</h2><p>有一种较为粗暴简单的方式可以直接修改cmdline，就是直接覆盖argv数组，这种方式的弊端，因为在内存空间中，命令行和环境变量的地址是紧邻着，如果命令行过长，会覆盖环境变量。例如将上述代码修改为如下：</p>
+<figure class="highlight c"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdio.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;sys/prctl.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;unistd.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;string.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="type">int</span> <span class="title function_">main</span><span class="params">(<span class="type">int</span> argc, <span class="type">char</span> *argv[])</span></span><br><span class="line">&#123;</span><br><span class="line">    <span class="type">char</span> *new_name = <span class="string">&quot;sshd -D&quot;</span>;</span><br><span class="line">    <span class="comment">// 1. 通过prctl系统调用修改内核层面进程名(/proc/self/comm)</span></span><br><span class="line">    <span class="keyword">if</span> (prctl(PR_SET_NAME, <span class="string">&quot;shorter&quot;</span>) != <span class="number">0</span>)</span><br><span class="line">    &#123;</span><br><span class="line">        perror(<span class="string">&quot;prctl(PR_SET_NAME)&quot;</span>);</span><br><span class="line">        <span class="keyword">return</span> <span class="number">1</span>;</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="type">int</span> i;</span><br><span class="line">    <span class="type">size_t</span> rsize = <span class="number">0</span>;</span><br><span class="line">    <span class="comment">// 计算原始所有argv参数总占用字节长度（每个字符串+结束符\0）</span></span><br><span class="line">    <span class="keyword">for</span> (i = <span class="number">0</span>; i &lt; argc; i++)</span><br><span class="line">    &#123;</span><br><span class="line">        rsize += <span class="built_in">strlen</span>(argv[i]) + <span class="number">1</span>;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;rsize:%zu\n&quot;</span>, rsize);</span><br><span class="line"></span><br><span class="line">    <span class="type">size_t</span> nsize = <span class="built_in">strlen</span>(new_name) + <span class="number">1</span>;</span><br><span class="line">    <span class="comment">// 覆盖修改argv[0]，改变ps、top展示的命令行字符串</span></span><br><span class="line">    <span class="keyword">if</span> (nsize &gt; rsize)</span><br><span class="line">    &#123;</span><br><span class="line">        <span class="built_in">strncpy</span>(argv[<span class="number">0</span>], new_name, nsize + <span class="number">1</span>);</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="keyword">else</span></span><br><span class="line">    &#123;</span><br><span class="line">        <span class="built_in">strncpy</span>(argv[<span class="number">0</span>], new_name, rsize);</span><br><span class="line">    &#125;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 进程休眠120秒保持运行，方便ps查看伪装效果</span></span><br><span class="line">    sleep(<span class="number">120</span>);</span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br><span class="line"></span><br></pre></td></tr></table></figure>
+
+<p><img src="/images/Pasted%20image%2020260617100903.png"><br>进程原本的命令行是 <code>./long_cmd -f first -s second</code>。这串字符在内存中占据了一定长度的空间当把较短的 <code>sshd -D</code> 写入原本较长的内存空间时，为了<strong>彻底抹除</strong>原命令行的痕迹编写严谨的伪装代码会在写入新字符串后，<strong>把剩余的内存空间全部用 <code>\0</code>填充</strong></p>
+<p>但是像下图这种修改后命令行长度大于原始值，cmdline可以修改成功且显示正常，但是环境变量会被覆盖部分长度，这样也导致程序本身获取的环境变量可能出现错误。<br><img src="/images/Pasted%20image%2020260617102010.png"><br>C 代码尝试把 8 个字节的数据硬塞进只有 4 个字节的 <code>argv</code> 空间时，多出来的 4 个字节就会<strong>溢出并覆盖掉紧挨在它后面的数据</strong>。</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br></pre></td><td class="code"><pre><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;string.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;unistd.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;stdlib.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;sys/prctl.h&gt;</span></span></span><br><span class="line"><span class="meta">#<span class="keyword">include</span> <span class="string">&lt;sys/mman.h&gt;</span></span></span><br><span class="line"></span><br><span class="line"><span class="function"><span class="type">int</span> <span class="title">main</span><span class="params">(<span class="type">int</span> argc, <span class="type">char</span> **argv)</span> </span>&#123;</span><br><span class="line">    <span class="type">char</span> *nm;</span><br><span class="line">    <span class="type">char</span> cmd[] = <span class="string">&quot;new_program --first-argv first --second-argv second&quot;</span>;</span><br><span class="line">    <span class="type">size_t</span> cmd_size = <span class="built_in">strlen</span>(cmd);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 分配一块匿名内存，可读可写</span></span><br><span class="line">    nm = <span class="built_in">mmap</span>(<span class="literal">NULL</span>, cmd_size,</span><br><span class="line">              PROT_READ | PROT_WRITE,</span><br><span class="line">              MAP_PRIVATE | MAP_ANONYMOUS,</span><br><span class="line">              <span class="number">0</span>, <span class="number">0</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 将命令行字符串拷贝到这块内存</span></span><br><span class="line">    <span class="built_in">strncpy</span>(nm, cmd, cmd_size);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 修改 /proc/self/cmdline 中显示的参数起始和结束地址</span></span><br><span class="line">    <span class="built_in">prctl</span>(PR_SET_MM, PR_SET_MM_ARG_START, (<span class="type">unsigned</span> <span class="type">long</span>)nm, <span class="number">0</span>, <span class="number">0</span>);</span><br><span class="line">    <span class="built_in">prctl</span>(PR_SET_MM, PR_SET_MM_ARG_END, (<span class="type">unsigned</span> <span class="type">long</span>)nm + cmd_size + <span class="number">1</span>, <span class="number">0</span>, <span class="number">0</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 修改进程名（ps 等工具中看到的名称）</span></span><br><span class="line">    <span class="built_in">prctl</span>(PR_SET_NAME, <span class="string">&quot;NewProcName&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 保持运行 120 秒，方便外部观察</span></span><br><span class="line">    <span class="built_in">sleep</span>(<span class="number">120</span>);</span><br><span class="line"></span><br><span class="line">    <span class="keyword">return</span> <span class="number">0</span>;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>后面了解了一下BPFDoor后面，也是实现了实现了伪装进程名和命令行的功能</p>
+
+          
+          <div style="margin-top: 50px;">
+            <script src="https://giscus.app/client.js"
+              data-repo="Licivo/Licivo.github.io"
+              data-repo-id="R_kgDOOQU8CQ"
+              data-category="Announcements"
+              data-category-id="DIC_kwDOOQU8Cc4C0Pub"
+              data-mapping="pathname"
+              data-strict="0"
+              data-reactions-enabled="1"
+              data-emit-metadata="0"
+              data-input-position="bottom"
+              data-theme="preferred_color_scheme"
+              data-lang="zh-CN"
+              crossorigin="anonymous"
+              async>
+            </script>
+          </div>
+        
+      </div>
+
+          
+    </div>
+    
+     
+  </div>
+  
+    
+<nav id="article-nav">
+  <a class="article-nav-btn left  disabled "
+     >
+    <i class="fa-solid fa-angle-left"></i>
+    <p class="title-text">
+        
+    </p>
+  </a>
+  <a class="article-nav-btn right "
+    
+      href="/2026/06/16/%E4%BC%AA%E8%A3%85%E5%86%85%E6%A0%B8%E7%BA%BF%E7%A8%8B/"
+      title="Linux 进程伪装一：伪装内核线程"
+     >
+
+    <p class="title-text">
+      
+        Linux 进程伪装一：伪装内核线程
+        
+    </p>
+    <i class="fa-solid fa-angle-right"></i>
+  </a>
+</nav>
+
+
+  
+</article>
+
+
+
+
+    </div>
+    <div id="footer-wrapper">
+      <footer id="footer">
+  
+  <div id="footer-info" class="inner">
+    
+    &copy; 2026 Licivo<br>
+    Powered by <a href="https://hexo.io/" target="_blank">Hexo</a> & Theme <a target="_blank" rel="noopener" href="https://github.com/saicaca/hexo-theme-vivia">Vivia</a>
+  </div>
+</footer>
+<div class="footer-statistics" style="margin-top: 15px; font-size: 0.85rem; color: #888; text-align: center;">
+  <span id="busuanzi_container_site_pv" style="display: none;">
+    <i class="fa-solid fa-chart-line"></i> 总访问量: <span id="busuanzi_value_site_pv" style="color: var(--color-primary); font-weight: bold;"></span> 次
+  </span>
+  <span style="margin: 0 10px; opacity: 0.3;">|</span>
+  <span id="busuanzi_container_site_uv" style="display: none;">
+    <i class="fa-solid fa-users"></i> 总访客数: <span id="busuanzi_value_site_uv" style="color: var(--color-primary); font-weight: bold;"></span> 人
+  </span>
+
+  <div style="margin-top: 10px;">
+    <a target="_blank" rel="noopener" href="https://info.flagcounter.com/xxxx" style="display:inline-block;">
+      <img src="https://s11.flagcounter.com/mini/licivo/bg_FFFFFF/txt_000000/border_CCCCCC/flags_0/" alt="Flag Counter" border="0">
+    </a>
+    </div>
+</div>
+    </div>
+    <div class="back-to-top-wrapper">
+    <button id="back-to-top-btn" class="back-to-top-btn hide" onclick="topFunction()">
+        <i class="fa-solid fa-angle-up"></i>
+    </button>
+</div>
+
+<script>
+    function topFunction() {
+        window.scroll({ top: 0, behavior: 'smooth' });
+    }
+    let btn = document.getElementById('back-to-top-btn');
+    function scrollFunction() {
+        if (document.body.scrollTop > 600 || document.documentElement.scrollTop > 600) {
+            btn.classList.remove('hide')
+        } else {
+            btn.classList.add('hide')
+        }
+    }
+    window.onscroll = function() {
+        scrollFunction();
+    }
+</script>
+
+  </div>
+
+  <script src="/js/light-dark-switch.js"></script>
+
+  <div id="search-form-wrap" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(5px); z-index: 99999; justify-content: center; align-items: flex-start; padding-top: 80px;">
+    <div class="search-container" style="background: var(--color-background, #fff); width: 90%; max-width: 600px; max-height: 80vh; border-radius: 16px; padding: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.2); display: flex; flex-direction: column; overflow: hidden;">
+      <div class="search-header" style="display: flex; align-items: center; border-bottom: 1px solid rgba(0,0,0,0.1); padding-bottom: 15px; margin-bottom: 10px;">
+        <input type="text" id="search-input" style="flex: 1; border: none; outline: none; font-size: 1.1rem; background: transparent; color: var(--color-text);" placeholder="搜索文章标题或内容...">
+        <i id="search-close-btn" class="fa-solid fa-xmark" style="cursor: pointer; color: #999; font-size: 1.2rem; margin-left: 10px;"></i>
+      </div>
+      <div id="search-result" style="overflow-y: auto; flex: 1;">
+        </div>
+    </div>
+  </div>
+
+  <style>
+    .search-result-list { list-style: none; padding: 5px; margin: 0; }
+    .search-result-item { padding: 15px; margin-bottom: 12px; background: rgba(0,0,0,0.02); border-radius: 10px; transition: all 0.2s ease; border: 1px solid transparent; }
+    .search-result-item:hover { background: rgba(0,0,0,0.04); box-shadow: 0 4px 12px rgba(0,0,0,0.08); transform: translateY(-2px); border-color: var(--color-primary); }
+    .search-result-title { font-size: 1.1rem; font-weight: 600; color: var(--color-primary, #4a90e2); text-decoration: none; display: block; margin-bottom: 8px; }
+    .search-result-content { font-size: 0.95rem; color: #666; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .search-keyword { color: #e91e63; background: rgba(233, 30, 99, 0.08); padding: 0 4px; border-radius: 4px; font-weight: bold; font-style: normal; }
+    
+    /* 深色模式适配 */
+    [data-theme="dark"] .search-container { background: #222; border: 1px solid #444; }
+    [data-theme="dark"] .search-result-item { background: rgba(255,255,255,0.05); }
+    [data-theme="dark"] .search-result-item:hover { background: rgba(255,255,255,0.08); }
+    [data-theme="dark"] .search-result-content { color: #aaa; }
+    
+    /* 滚动条美化 */
+    #search-result::-webkit-scrollbar { width: 6px; }
+    #search-result::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+  </style>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const searchBtn = document.getElementById('nav-search-btn');
+      const searchForm = document.getElementById('search-form-wrap');
+      const searchClose = document.getElementById('search-close-btn');
+      const searchInput = document.getElementById('search-input');
+      const searchResult = document.getElementById('search-result');
+
+      if (!searchBtn || !searchForm) return;
+
+      // 1. 弹出逻辑：增加 e.preventDefault() 解决跳转问题
+      searchBtn.onclick = function(e) {
+        e.preventDefault(); // 阻止默认的跳转到页面末尾的行为
+        searchForm.style.display = 'flex';
+        searchInput.focus();
+        if (!window.searchData) loadSearchData();
+      };
+
+      searchClose.onclick = () => { searchForm.style.display = 'none'; };
+      
+      // 点击遮罩层（弹窗外）关闭
+      searchForm.onclick = (e) => { 
+        if(e.target === searchForm) searchForm.style.display = 'none'; 
+      };
+
+      // 按下 Esc 键关闭
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') searchForm.style.display = 'none';
+      });
+
+      // 2. 搜索逻辑 (Local Search)
+      async function loadSearchData() {
+        searchResult.innerHTML = '<div style="padding:20px; text-align:center; color:#999;">正在加载索引...</div>';
+        try {
+          const res = await fetch('/search.xml');
+          const text = await res.text();
+          const xml = new DOMParser().parseFromString(text, "text/xml");
+          window.searchData = Array.from(xml.querySelectorAll('entry')).map(entry => ({
+            title: entry.querySelector('title').textContent,
+            content: entry.querySelector('content').textContent.replace(/<[^>]+>/g, ''), // 过滤 HTML 标签
+            url: entry.querySelector('url').textContent
+          }));
+          searchResult.innerHTML = '<div style="padding:20px; text-align:center; color:#999;">索引加载完成</div>';
+        } catch (err) {
+          searchResult.innerHTML = '<div style="padding:20px; text-align:center; color:red;">索引加载失败，请检查 search.xml</div>';
+        }
+      }
+
+      searchInput.oninput = function() {
+        const val = this.value.trim().toLowerCase();
+        if (val.length < 2) { searchResult.innerHTML = ""; return; }
+        
+        const results = window.searchData.filter(data => 
+          data.title.toLowerCase().includes(val) || data.content.toLowerCase().includes(val)
+        );
+
+        if (results.length === 0) {
+          searchResult.innerHTML = '<div style="padding:20px; text-align:center; color:#999;">未找到相关文章</div>';
+          return;
+        }
+
+        searchResult.innerHTML = `<ul class="search-result-list">${results.map(data => `
+          <li class="search-result-item">
+            <a href="${data.url}" class="search-result-title">${data.title.replace(new RegExp(val, 'gi'), m => `<em class="search-keyword">${m}</em>`)}</a>
+            <p class="search-result-content">${data.content.substring(0, 150)}...</p>
+          </li>`).join('')}</ul>`;
+      };
+    });
+  </script>
+  <script async src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script>
+</body>
+</html>

@@ -205,19 +205,19 @@ document.addEventListener('keydown', function(e) {
                 <div class="category-count">2</div>
             </a>
         
-            <a class="category-link" href="/categories/LLM%E5%AE%89%E5%85%A8/">
-                LLM安全
-                <div class="category-count">1</div>
-            </a>
-        
             <a class="category-link" href="/categories/%E4%BA%91%E5%AE%89%E5%85%A8/">
                  云安全
                 <div class="category-count">2</div>
             </a>
         
+            <a class="category-link" href="/categories/LLM%E5%AE%89%E5%85%A8/">
+                LLM安全
+                <div class="category-count">1</div>
+            </a>
+        
             <a class="category-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">
                 Linux 进程伪装
-                <div class="category-count">1</div>
+                <div class="category-count">2</div>
             </a>
         </div>
     </div>
@@ -233,6 +233,85 @@ document.addEventListener('keydown', function(e) {
     </div>
     <div id="content-body">
       
+   
+
+
+<article id="post-进程名&amp;&amp;命令行" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
+   
+  <div class="article-inner">
+    <div class="article-main">
+      <header class="article-header">
+        
+<div class="main-title-bar">
+  <div class="main-title-dot"></div>
+  
+    
+      <h1 itemprop="name">
+        <a class="p-name article-title" href="/2026/06/16/%E8%BF%9B%E7%A8%8B%E5%90%8D&&%E5%91%BD%E4%BB%A4%E8%A1%8C/">Linux 进程伪装二：进程名&amp;&amp;命令行</a>
+      </h1>
+    
+  
+</div>
+
+        <div class='meta-info-bar'>
+          <div class="meta-info">
+  <time class="dt-published" datetime="2026-06-16T07:16:01.496Z" itemprop="datePublished">2026-06-16</time>
+</div>
+          <div class="need-seperator meta-info">
+            <div class="meta-cate-flex">
+  
+  <a class="meta-cate-link" href="/categories/Linux-%E8%BF%9B%E7%A8%8B%E4%BC%AA%E8%A3%85/">Linux 进程伪装</a>
+   
+</div>
+  
+          </div>
+          <div class="wordcount need-seperator meta-info">
+            4.5k 词 
+          </div>
+
+          
+        </div>
+        
+      </header>
+
+      <div class="e-content article-entry" itemprop="articleBody">
+        
+          <div class="truncate-text">
+            
+              前言伪装进程的本质是让用户态无法获取真实的进程信息。通常情况下，从用户态获取进程相关信息的本质都是读取&#x2F;proc&#x2F;pid目录下的内容，进程名和命令行也不例外，包括这也是为什么mount -o bind &#x2F;proc&#x2F;pid这种方式能够实现进程隐藏。那么进程名&amp;&amp;命令行可以从&#x2F;proc&#x2F;pid的哪些文件字段中获取呢？
+0x01 用户态获取进程名&amp;&amp;命令行涉及到进程名的文件有三个：stat、status、comm
+12345cat /proc/[pid]/commawk &#x27;/^Name:/ &#123;print $2&#125;&#x27; /proc/[pid]/statusawk &#x27;&#123;print $2&#125;&#x27; /proc/[pid]/stat
+
+涉及到命令行的文件有一个：cmdline
+1cat /proc/[pid]/cmdline | tr &#x27;\0&#x27; &#x27; &#x27;
+
+0x02 内核相关的数据结构&#x2F;...
+            
+          </div>
+        
+      </div>
+
+          
+    </div>
+    
+     
+    <a class="right-panel  non-pic  "
+      
+      href="/2026/06/16/%E8%BF%9B%E7%A8%8B%E5%90%8D&&%E5%91%BD%E4%BB%A4%E8%A1%8C/" 
+    >
+       
+      <i class="fa-solid fa-angle-right non-pic"></i>
+       
+    </a>
+     
+  </div>
+  
+</article>
+
+
+
+
+
    
 
 
@@ -977,89 +1056,6 @@ kube-controller-manager
     <a class="right-panel  non-pic  "
       
       href="/2026/02/06/kubernetes-goat/" 
-    >
-       
-      <i class="fa-solid fa-angle-right non-pic"></i>
-       
-    </a>
-     
-  </div>
-  
-</article>
-
-
-
-
-
-   
-
-
-<article id="post-CC2 链" class="h-entry article article-type-post" itemprop="blogPost" itemscope itemtype="https://schema.org/BlogPosting">
-   
-  <div class="article-inner">
-    <div class="article-main">
-      <header class="article-header">
-        
-<div class="main-title-bar">
-  <div class="main-title-dot"></div>
-  
-    
-      <h1 itemprop="name">
-        <a class="p-name article-title" href="/2026/02/05/CC2%20%E9%93%BE/">CC2链</a>
-      </h1>
-    
-  
-</div>
-
-        <div class='meta-info-bar'>
-          <div class="meta-info">
-  <time class="dt-published" datetime="2026-02-05T00:49:28.306Z" itemprop="datePublished">2026-02-05</time>
-</div>
-          <div class="need-seperator meta-info">
-            <div class="meta-cate-flex">
-  
-  <a class="meta-cate-link" href="/categories/Java-%E5%8F%8D%E5%BA%8F%E5%88%97%E5%8C%96/">Java 反序列化</a>
-   
-</div>
-  
-          </div>
-          <div class="wordcount need-seperator meta-info">
-            5.3k 词 
-          </div>
-
-          
-        </div>
-        
-      </header>
-
-      <div class="e-content article-entry" itemprop="articleBody">
-        
-          <div class="truncate-text">
-            
-              PriorityQueue它的核心作用就是
-
-维护一个“按优先级自动排序”的队列，每次取出的都是优先级最高（或最低）的元素。
-
-但是这里面的 PriorityQueue 实现了Serializable
-12public class PriorityQueue&lt;E&gt; extends AbstractQueue&lt;E&gt;        implements Serializable
-
-所以它在反序列化时会进入自己的
-1private void readObject(ObjectInputStream s)
-
-在 readObject()里会重新堆化(heapify)
-1234567891011121314151617private void readObject(java.io.ObjectInputStream s)      throws java.io.IOException, ClassNotFoundException &#123;      // Read in size, and any hidden stuff      s.defaultRead...
-            
-          </div>
-        
-      </div>
-
-          
-    </div>
-    
-     
-    <a class="right-panel  non-pic  "
-      
-      href="/2026/02/05/CC2%20%E9%93%BE/" 
     >
        
       <i class="fa-solid fa-angle-right non-pic"></i>
